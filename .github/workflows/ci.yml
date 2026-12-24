@@ -27,3 +27,4 @@ jobs:
       - run: uv run python -m caretaker_evals.report quiet --check README.md
       - run: uv run python -m caretaker_evals.report quiet --split held_out --check README.md
       - run: uv run python -m caretaker_evals.reproduce bugs --check README.md
+      - run: uv run python -m caretaker_evals.reproduce not-bugs --check README.md

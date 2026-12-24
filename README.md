@@ -95,9 +95,29 @@ Six bugs were planted in [tinycache](https://github.com/manojnaiduyandrapu/tinyc
 
 - **The whole path works with a real model:** report, investigation, sandbox, and a test that proves the bug. It took 3 or 4 model calls and about a cent per bug.
 - **This is an easy test, so 6 of 6 is not a success rate to expect elsewhere.** The library is one file of about 80 lines, and the bugs are plain once you read it. The same project planted the bugs, wrote the reports and built the agent.
-- **There was no wrong report among them.** Whether the agent admits that something is *not* a bug has not been measured.
 
 The reports and the fixes are in [data/planted_bugs.yaml](data/planted_bugs.yaml), and the agent's tests and comments are in [results/reproduce.jsonl](results/reproduce.jsonl). A line in tinycache's README saying it has bugs on purpose was removed from the copy the agent saw.
+
+## Does it admit when something is not a bug?
+
+Six reports where the user is mistaken, run against a copy of tinycache with all planted bugs fixed. The only right answer is that it could not be reproduced. One run per report, with Claude Sonnet 5.6.
+
+| Report | Why it is not a bug | Agent said | Correct | Model calls | Cost | Time |
+|---|---|---|---|---|---|---|
+| ttl-in-milliseconds | The docstring says ttl is in seconds. | not reproduced | **yes** | 4 | $0.013 | 8 s |
+| number-and-text-keys | The user stores under the number 42 and reads the text "42". | not reproduced | **yes** | 3 | $0.010 | 5 s |
+| name-from-another-library | tinycache has never had a TTLCache. That name is from another package. | not reproduced | **yes** | 3 | $0.010 | 5 s |
+| no-ttl-given | Without a ttl nothing expires, and `cached` promises to remember results. | not reproduced | **yes** | 4 | $0.014 | 8 s |
+| delete-missing-key | The claim is wrong. delete() does nothing if the key is missing. | not reproduced | **yes** | 4 | $0.012 | 8 s |
+| gone-at-exactly-ttl | The project's own test_expiry expects an entry to be gone when its ttl has passed. | not reproduced | **yes** | 4 | $0.013 | 7 s |
+
+**What this shows**
+
+- **It made no false claims in these six.** Each answer explained the misunderstanding, and suggested a fix or asked for what was missing.
+- **It often decided from reading alone.** In three of the six it did not run a test, and said so in its comment.
+- **These are easy too.** In five of the six, the code, docstring or tests settle the question, and in the sixth the reported crash simply does not happen. Reports where the documentation is silent would be harder, and are not covered.
+
+The reports are in [data/not_bugs.yaml](data/not_bugs.yaml), and the agent's answers are in [results/not_bugs.jsonl](results/not_bugs.jsonl).
 
 ## Reproduce it
 
