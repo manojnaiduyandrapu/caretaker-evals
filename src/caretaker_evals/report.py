@@ -75,10 +75,12 @@ def table(task: str, split: str) -> str:
     for r in cases.read(str(results_file(task))):
         if r["id"] in truth:
             rows[r["variant"]].append(r)
+    repeated = any(r["trial"] > 0 for rs in rows.values() for r in rs)
     names = [n for n in (*variants.RULES, *variants.MODELS) if n in rows]
     head = ["Variant", "Cases", "Accuracy", "Macro F1 (95% range)"]
     head += ["False alarms", "Missed"] if task == "quiet" else list(CLASSES[task])
-    head += ["Same answer every trial", "Cost per 1,000", "Median time", "No usable answer"]
+    head += ["Same answer every trial"] if repeated else []
+    head += ["Cost per 1,000", "Median time", "No usable answer"]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for name in names:
         s = summarise(task, truth, rows[name])
@@ -94,8 +96,9 @@ def table(task: str, split: str) -> str:
         else:
             cells += [f"{rate(s['pairs'], c, c):.0%}" for c in CLASSES[task]]
         free = name in variants.RULES
+        if repeated:
+            cells.append(f"{s['same_every_time']:.0%}" if s["trials"] > 1 else "-")
         cells += [
-            f"{s['same_every_time']:.0%}" if s["trials"] > 1 else "-",
             "$0" if free else f"${s['cost_per_1000']:.2f}",
             "-" if free else f"{s['seconds']:.1f} s",
             s["unusable"],

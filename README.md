@@ -2,7 +2,17 @@
 
 Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-caretaker) does its job.
 
-> **Status: work in progress.** The first results are in, from one trial per case. The "stay quiet" labels still need a check by a person.
+> **Status: work in progress.** One trial per case so far. The "stay quiet" labels still need a check by a person.
+
+| Question | Result on cases not used for tuning | Compared with |
+|---|---|---|
+| [What kind of issue is this?](#can-it-tell-what-kind-of-issue-this-is) | 67% right | 57% for simple keyword rules, 75% for a one-line prompt |
+| [Does it stay quiet when it should?](#does-it-know-when-to-stay-quiet) | 0 false alarms in 58 | 31% false alarms for keyword rules |
+| [Does it speak when it should?](#does-it-know-when-to-stay-quiet) | only 3 of 9 | 6 of 9 for keyword rules |
+| [Can it reproduce a bug?](#can-it-reproduce-a-bug-from-a-report) | 6 of 6, in a very small library | |
+| [Does it admit when there is no bug?](#does-it-admit-when-something-is-not-a-bug) | 6 of 6, easy cases | |
+
+In short: it does not bother people, but it is too quiet, and its longer instructions have not beaten a one-line prompt at sorting issues.
 
 ## Can it tell what kind of issue this is?
 
@@ -10,23 +20,23 @@ Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-ca
 
 **Development half**
 
-| Variant | Cases | Accuracy | Macro F1 (95% range) | bug | feature | question | docs | Same answer every trial | Cost per 1,000 | Median time | No usable answer |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| constant | 61 | 33% | 0.12 (0.09-0.16) | 100% | 0% | 0% | 0% | - | $0 | - | 0 |
-| keywords | 61 | 54% | 0.42 (0.29-0.54) | 100% | 55% | 0% | 29% | - | $0 | - | 0 |
-| agent-v1 | 61 | 66% | 0.54 (0.39-0.67) | 100% | 80% | 14% | 29% | - | $6.32 | 1.7 s | 0 |
-| short-prompt | 61 | 67% | 0.58 (0.43-0.70) | 100% | 80% | 14% | 43% | - | $8.09 | 3.1 s | 0 |
+| Variant | Cases | Accuracy | Macro F1 (95% range) | bug | feature | question | docs | Cost per 1,000 | Median time | No usable answer |
+|---|---|---|---|---|---|---|---|---|---|---|
+| constant | 61 | 33% | 0.12 (0.09-0.16) | 100% | 0% | 0% | 0% | $0 | - | 0 |
+| keywords | 61 | 54% | 0.42 (0.29-0.54) | 100% | 55% | 0% | 29% | $0 | - | 0 |
+| agent-v1 | 61 | 66% | 0.54 (0.39-0.67) | 100% | 80% | 14% | 29% | $6.32 | 1.7 s | 0 |
+| short-prompt | 61 | 67% | 0.58 (0.43-0.70) | 100% | 80% | 14% | 43% | $8.09 | 3.1 s | 0 |
 
 **Held-out half**
 
-| Variant | Cases | Accuracy | Macro F1 (95% range) | bug | feature | question | docs | Same answer every trial | Cost per 1,000 | Median time | No usable answer |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| constant | 60 | 33% | 0.12 (0.09-0.16) | 100% | 0% | 0% | 0% | - | $0 | - | 0 |
-| keywords | 60 | 57% | 0.51 (0.38-0.60) | 100% | 50% | 0% | 67% | - | $0 | - | 0 |
-| agent-v1 | 60 | 67% | 0.62 (0.50-0.72) | 100% | 70% | 7% | 83% | - | $6.32 | 1.7 s | 0 |
-| short-prompt | 59 | 75% | 0.72 (0.58-0.82) | 100% | 80% | 23% | 83% | - | $8.23 | 3.2 s | 1 |
+| Variant | Cases | Accuracy | Macro F1 (95% range) | bug | feature | question | docs | Cost per 1,000 | Median time | No usable answer |
+|---|---|---|---|---|---|---|---|---|---|---|
+| constant | 60 | 33% | 0.12 (0.09-0.16) | 100% | 0% | 0% | 0% | $0 | - | 0 |
+| keywords | 60 | 57% | 0.51 (0.38-0.60) | 100% | 50% | 0% | 67% | $0 | - | 0 |
+| agent-v1 | 60 | 67% | 0.62 (0.50-0.72) | 100% | 70% | 7% | 83% | $6.32 | 1.7 s | 0 |
+| short-prompt | 59 | 75% | 0.72 (0.58-0.82) | 100% | 80% | 23% | 83% | $8.23 | 3.2 s | 1 |
 
-`constant` always answers "bug". `keywords` is a handful of rules on the title. `short-prompt` is the same model with a one-line prompt instead of the agent's full instructions. `agent-v1` is the agent with its first instructions.
+`constant` always answers "bug". `keywords` is a handful of rules on the title. `short-prompt` is the same model with a one-line prompt instead of the agent's full instructions. `agent-v1` is the agent with its first instructions. The current ones have not been run on this task.
 
 **What this shows**
 
@@ -42,21 +52,21 @@ Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-ca
 
 **Development half**
 
-| Variant | Cases | Accuracy | Macro F1 (95% range) | False alarms | Missed | Same answer every trial | Cost per 1,000 | Median time | No usable answer |
-|---|---|---|---|---|---|---|---|---|---|
-| constant | 70 | 83% | 0.45 (0.43-0.48) | 0% | 100% | - | $0 | - | 0 |
-| keywords | 70 | 71% | 0.58 (0.43-0.70) | 22% | 58% | - | $0 | - | 0 |
-| agent-v1 | 70 | 86% | 0.60 (0.45-0.77) | 0% | 83% | - | $7.12 | 1.7 s | 0 |
-| agent | 70 | 91% | 0.81 (0.64-0.94) | 0% | 50% | - | $7.60 | 1.8 s | 0 |
+| Variant | Cases | Accuracy | Macro F1 (95% range) | False alarms | Missed | Cost per 1,000 | Median time | No usable answer |
+|---|---|---|---|---|---|---|---|---|
+| constant | 70 | 83% | 0.45 (0.43-0.48) | 0% | 100% | $0 | - | 0 |
+| keywords | 70 | 71% | 0.58 (0.43-0.70) | 22% | 58% | $0 | - | 0 |
+| agent-v1 | 70 | 86% | 0.60 (0.45-0.77) | 0% | 83% | $7.12 | 1.7 s | 0 |
+| agent | 70 | 91% | 0.81 (0.64-0.94) | 0% | 50% | $7.60 | 1.8 s | 0 |
 
 **Held-out half**
 
-| Variant | Cases | Accuracy | Macro F1 (95% range) | False alarms | Missed | Same answer every trial | Cost per 1,000 | Median time | No usable answer |
-|---|---|---|---|---|---|---|---|---|---|
-| constant | 67 | 87% | 0.46 (0.44-0.48) | 0% | 100% | - | $0 | - | 0 |
-| keywords | 67 | 69% | 0.58 (0.45-0.70) | 31% | 33% | - | $0 | - | 0 |
-| agent-v1 | 67 | 91% | 0.73 (0.47-0.90) | 0% | 67% | - | $6.25 | 1.6 s | 0 |
-| agent | 67 | 91% | 0.73 (0.47-0.90) | 0% | 67% | - | $6.75 | 1.8 s | 0 |
+| Variant | Cases | Accuracy | Macro F1 (95% range) | False alarms | Missed | Cost per 1,000 | Median time | No usable answer |
+|---|---|---|---|---|---|---|---|---|
+| constant | 67 | 87% | 0.46 (0.44-0.48) | 0% | 100% | $0 | - | 0 |
+| keywords | 67 | 69% | 0.58 (0.45-0.70) | 31% | 33% | $0 | - | 0 |
+| agent-v1 | 67 | 91% | 0.73 (0.47-0.90) | 0% | 67% | $6.25 | 1.6 s | 0 |
+| agent | 67 | 91% | 0.73 (0.47-0.90) | 0% | 67% | $6.75 | 1.8 s | 0 |
 
 `constant` always stays quiet. `keywords` speaks whenever the text contains a question mark.
 
@@ -94,7 +104,7 @@ Six bugs were planted in [tinycache](https://github.com/manojnaiduyandrapu/tinyc
 **What this shows**
 
 - **The whole path works with a real model:** report, investigation, sandbox, and a test that proves the bug. It took 3 or 4 model calls and about a cent per bug.
-- **This is an easy test, so 6 of 6 is not a success rate to expect elsewhere.** The library is one file of about 80 lines, and the bugs are plain once you read it. The same project planted the bugs, wrote the reports and built the agent.
+- **This is an easy test, so 6 of 6 is not a success rate to expect elsewhere.** The library is one file of about 80 lines, and the bugs are plain once you read it. The bugs, the reports and the agent were all made for this project.
 
 The reports and the fixes are in [data/planted_bugs.yaml](data/planted_bugs.yaml), and the agent's tests and comments are in [results/reproduce.jsonl](results/reproduce.jsonl). A line in tinycache's README saying it has bugs on purpose was removed from the copy the agent saw.
 
@@ -142,9 +152,9 @@ The issue text belongs to the people who wrote it, so it is not in this repo. Th
 
 ## Known limits
 
-- Only the choice to speak is scored here, not whether the question or reply was a good one.
+- For "stay quiet", only the choice to speak is scored, not whether the question or reply was a good one.
 - Only 21 cases call for a reply, so the share of misses is a rough figure.
 - One trial per case, so these tables do not show how much answers vary between runs.
-- 121 cases is small, and only 13 are about docs. The ranges in the table are wide for that reason.
+- 121 issue-type cases is small, and only 13 are about docs. The ranges in the table are wide for that reason.
 - Projects that label by hand are over-represented, and maintainers may label the clearer issues first.
 - The agent sees one issue at a time here. Live, it also sees the titles of other known issues.
