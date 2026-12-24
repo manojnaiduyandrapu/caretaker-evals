@@ -56,14 +56,15 @@ Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-ca
 | constant | 67 | 87% | 0.46 (0.44-0.48) | 0% | 100% | - | $0 | - | 0 |
 | keywords | 67 | 69% | 0.58 (0.45-0.70) | 31% | 33% | - | $0 | - | 0 |
 | agent-v1 | 67 | 91% | 0.73 (0.47-0.90) | 0% | 67% | - | $6.25 | 1.6 s | 0 |
+| agent | 67 | 91% | 0.73 (0.47-0.90) | 0% | 67% | - | $6.75 | 1.8 s | 0 |
 
 `constant` always stays quiet. `keywords` speaks whenever the text contains a question mark.
 
 **What this shows**
 
 - **The first version was too quiet.** `agent-v1` never spoke when it should have stayed quiet (0 of 116 across both halves), but it spoke in only 5 of the 21 cases that called for a reply.
-- **Changed instructions helped on the development half.** The agent now checks that it has what it needs before it investigates, and asks if not. It spoke in 6 of 12 cases, up from 2, still with 0 false alarms in 58.
-- **That gain is not confirmed yet.** The change was written after reading the development misses, so those cases flatter it. The new version has not been run on the held-out half.
+- **Changing the instructions looked like a fix, but did not hold up.** The agent now checks that it has what it needs before it investigates, and asks if not. On the development half it spoke in 6 of 12 cases, up from 2. On the held-out half it spoke in 3 of 9, exactly as before. The change was written after reading the development misses, so the held-out half is the fairer test, and it shows no gain.
+- **It did no harm either:** 0 false alarms in 116 cases, before and after.
 - **Only some misses are fixable.** In 12 of the 16 `agent-v1` misses it chose to investigate, which is silent. Reading the 10 misses in the development half, about half lacked something the agent could have noticed, such as an example or the operating system. In the rest the report was complete, and the maintainer asked about motive or could not reproduce it. The agent could not have known that from the issue.
 - **Accuracy hides this.** Always staying quiet already scores 83% and 87%, so the "Missed" column matters more.
 
