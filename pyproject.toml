@@ -1,0 +1,18 @@
+[project]
+name = "caretaker-evals"
+version = "0.1.0"
+description = "Measures how well repo-caretaker does its job"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = ["pydantic>=2.9", "pyyaml>=6"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100

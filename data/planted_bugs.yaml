@@ -1,0 +1,32 @@
+# Bugs planted in tinycache 0.3.1. Kept here so the agent can't find the answers in the repo.
+# Each check is true when the bug is fixed.
+- id: clear-keyerror
+  where: Cache.clear
+  cause: clear() empties the values but not the expiry times, so get() then raises KeyError.
+  setup: "c = Cache(); c.set('a', 1); c.clear()"
+  check: "c.get('a') is None"
+- id: ttl-zero
+  where: Cache.set
+  cause: "`ttl or self.ttl` treats 0 as not given, so the entry never expires."
+  setup: "c = Cache(); c.set('a', 1, ttl=0)"
+  check: "c.get('a') is None"
+- id: not-lru
+  where: Cache.get
+  cause: get() does not mark the key as recently used, so eviction is first-in, first-out.
+  setup: "c = Cache(max_size=2); c.set('a', 1); c.set('b', 2); c.get('a'); c.set('c', 3)"
+  check: "c.get('a') == 1"
+- id: len-counts-expired
+  where: Cache.__len__
+  cause: Expired entries are counted until something reads them.
+  setup: "now = [0]; c = Cache(ttl=1, clock=lambda: now[0]); c.set('a', 1); now[0] = 5"
+  check: "len(c) == 0"
+- id: cached-ignores-kwargs
+  where: cached
+  cause: Keyword arguments are left out of the key, so different calls share a result.
+  setup: "f = cached(Cache())(lambda x=0: x + 1); f(x=1)"
+  check: "f(x=5) == 6"
+- id: cached-none
+  where: cached
+  cause: A stored None looks like a miss, so the function runs again every time.
+  setup: "calls = []; f = cached(Cache())(lambda: calls.append(1)); f(); f()"
+  check: "len(calls) == 1"
