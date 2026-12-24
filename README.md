@@ -2,7 +2,7 @@
 
 Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-caretaker) does its job.
 
-> **Status: work in progress.** One trial per case so far. The "stay quiet" labels still need a check by a person.
+> One trial per case so far. The "stay quiet" labels still need a check by a person.
 
 | Question | Result on cases not used for tuning | Compared with |
 |---|---|---|
