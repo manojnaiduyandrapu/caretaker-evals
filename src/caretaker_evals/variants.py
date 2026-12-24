@@ -1,4 +1,4 @@
-"""What gets compared: the agent, a cheaper model, a bare prompt, and two that use no model."""
+"""What gets compared: the agent, a bare prompt, and two that use no model."""
 
 import re
 import time
@@ -20,9 +20,8 @@ class Variant:
 
 
 MODELS = {
-    "agent": Variant("claude-opus-5-6", "4", "20"),
-    "agent-haiku": Variant("claude-haiku-5-5", "0.10", "0.50"),
-    "short-prompt": Variant("claude-opus-5-6", "4", "20", short_prompt=True),
+    "agent": Variant("claude-sonnet-5-6", "2", "10"),
+    "short-prompt": Variant("claude-sonnet-5-6", "2", "10", short_prompt=True),
 }
 
 

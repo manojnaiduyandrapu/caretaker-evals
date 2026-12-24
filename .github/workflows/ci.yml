@@ -23,3 +23,4 @@ jobs:
       - run: uv run pytest -rs
       # The published numbers must match the saved rows.
       - run: uv run python -m caretaker_evals.report types --check README.md
+      - run: uv run python -m caretaker_evals.report types --split held_out --check README.md

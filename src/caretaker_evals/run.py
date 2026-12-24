@@ -10,7 +10,7 @@ from pathlib import Path
 from . import cases, variants
 
 RESULTS = Path("results")
-WORKERS = 6
+WORKERS = 12
 # Assumed for the estimate only: tokens per answer, including thinking.
 EXPECTED_OUTPUT_TOKENS = 500
 
@@ -36,7 +36,7 @@ def estimate(todo: list[tuple], ready: dict[str, dict]) -> tuple[float, float]:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("task", choices=list(cases.FILES))
-    p.add_argument("--variants", default="agent,agent-haiku,short-prompt")
+    p.add_argument("--variants", default="agent,short-prompt")
     p.add_argument("--trials", type=int, default=3)
     p.add_argument("--limit", type=int, help="only the first N cases, for a smoke test")
     p.add_argument("--max-usd", type=float, help="stop starting calls after this much is spent")

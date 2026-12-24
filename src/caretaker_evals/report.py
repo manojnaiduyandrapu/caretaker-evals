@@ -60,6 +60,7 @@ def summarise(task: str, truth: dict[str, str], rows: list[dict]) -> dict:
         "f1": f1(pairs),
         "f1_range": interval(by_case, f1),
         "pairs": pairs,
+        "trials": max(len(v) for v in by_case.values()),
         "same_every_time": mean(len({g for _, g in v}) == 1 for v in by_case.values()),
         "cost_per_1000": 1000 * mean(costs) if costs else 0.0,
         "seconds": median(seconds) if seconds else 0.0,
@@ -94,7 +95,7 @@ def table(task: str, split: str) -> str:
             cells += [f"{rate(s['pairs'], c, c):.0%}" for c in CLASSES[task]]
         free = name in variants.RULES
         cells += [
-            "-" if free else f"{s['same_every_time']:.0%}",
+            f"{s['same_every_time']:.0%}" if s["trials"] > 1 else "-",
             "$0" if free else f"${s['cost_per_1000']:.2f}",
             "-" if free else f"{s['seconds']:.1f} s",
             s["unusable"],
