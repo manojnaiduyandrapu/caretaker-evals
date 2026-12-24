@@ -14,7 +14,7 @@ Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-ca
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | constant | 61 | 33% | 0.12 (0.09-0.16) | 100% | 0% | 0% | 0% | - | $0 | - | 0 |
 | keywords | 61 | 54% | 0.42 (0.29-0.54) | 100% | 55% | 0% | 29% | - | $0 | - | 0 |
-| agent | 61 | 66% | 0.54 (0.39-0.67) | 100% | 80% | 14% | 29% | - | $6.32 | 1.7 s | 0 |
+| agent-v1 | 61 | 66% | 0.54 (0.39-0.67) | 100% | 80% | 14% | 29% | - | $6.32 | 1.7 s | 0 |
 | short-prompt | 61 | 67% | 0.58 (0.43-0.70) | 100% | 80% | 14% | 43% | - | $8.09 | 3.1 s | 0 |
 
 **Held-out half**
@@ -23,10 +23,10 @@ Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-ca
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | constant | 60 | 33% | 0.12 (0.09-0.16) | 100% | 0% | 0% | 0% | - | $0 | - | 0 |
 | keywords | 60 | 57% | 0.51 (0.38-0.60) | 100% | 50% | 0% | 67% | - | $0 | - | 0 |
-| agent | 60 | 67% | 0.62 (0.50-0.72) | 100% | 70% | 7% | 83% | - | $6.32 | 1.7 s | 0 |
+| agent-v1 | 60 | 67% | 0.62 (0.50-0.72) | 100% | 70% | 7% | 83% | - | $6.32 | 1.7 s | 0 |
 | short-prompt | 59 | 75% | 0.72 (0.58-0.82) | 100% | 80% | 23% | 83% | - | $8.23 | 3.2 s | 1 |
 
-`constant` always answers "bug". `keywords` is a handful of rules on the title. `short-prompt` is the same model with a one-line prompt instead of the agent's full instructions.
+`constant` always answers "bug". `keywords` is a handful of rules on the title. `short-prompt` is the same model with a one-line prompt instead of the agent's full instructions. `agent-v1` is the agent with its first instructions.
 
 **What this shows**
 
@@ -46,7 +46,8 @@ Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-ca
 |---|---|---|---|---|---|---|---|---|---|
 | constant | 70 | 83% | 0.45 (0.43-0.48) | 0% | 100% | - | $0 | - | 0 |
 | keywords | 70 | 71% | 0.58 (0.43-0.70) | 22% | 58% | - | $0 | - | 0 |
-| agent | 70 | 86% | 0.60 (0.45-0.77) | 0% | 83% | - | $7.12 | 1.7 s | 0 |
+| agent-v1 | 70 | 86% | 0.60 (0.45-0.77) | 0% | 83% | - | $7.12 | 1.7 s | 0 |
+| agent | 70 | 91% | 0.81 (0.64-0.94) | 0% | 50% | - | $7.60 | 1.8 s | 0 |
 
 **Held-out half**
 
@@ -54,15 +55,16 @@ Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-ca
 |---|---|---|---|---|---|---|---|---|---|
 | constant | 67 | 87% | 0.46 (0.44-0.48) | 0% | 100% | - | $0 | - | 0 |
 | keywords | 67 | 69% | 0.58 (0.45-0.70) | 31% | 33% | - | $0 | - | 0 |
-| agent | 67 | 91% | 0.73 (0.47-0.90) | 0% | 67% | - | $6.25 | 1.6 s | 0 |
+| agent-v1 | 67 | 91% | 0.73 (0.47-0.90) | 0% | 67% | - | $6.25 | 1.6 s | 0 |
 
 `constant` always stays quiet. `keywords` speaks whenever the text contains a question mark.
 
 **What this shows**
 
-- **It never spoke when it should have stayed quiet:** 0 false alarms in 116 cases.
-- **It is too quiet.** It spoke in only 5 of the 21 cases that called for a reply.
-- **Most misses are bug reports with missing details.** In 12 of the 16 misses it chose to investigate the bug, which is silent, where a maintainer had asked the reporter for more information.
+- **The first version was too quiet.** `agent-v1` never spoke when it should have stayed quiet (0 of 116 across both halves), but it spoke in only 5 of the 21 cases that called for a reply.
+- **Changed instructions helped on the development half.** The agent now checks that it has what it needs before it investigates, and asks if not. It spoke in 6 of 12 cases, up from 2, still with 0 false alarms in 58.
+- **That gain is not confirmed yet.** The change was written after reading the development misses, so those cases flatter it. The new version has not been run on the held-out half.
+- **Only some misses are fixable.** In 12 of the 16 `agent-v1` misses it chose to investigate, which is silent. Reading the 10 misses in the development half, about half lacked something the agent could have noticed, such as an example or the operating system. In the rest the report was complete, and the maintainer asked about motive or could not reproduce it. The agent could not have known that from the issue.
 - **Accuracy hides this.** Always staying quiet already scores 83% and 87%, so the "Missed" column matters more.
 
 | Cases | Where the right answer comes from |
@@ -92,6 +94,7 @@ The issue text belongs to the people who wrote it, so it is not in this repo. Th
 
 ## Known limits
 
+- Only the choice to speak is scored here, not whether the question or reply was a good one.
 - Only 21 cases call for a reply, so the share of misses is a rough figure.
 - One trial per case, so these tables do not show how much answers vary between runs.
 - 121 cases is small, and only 13 are about docs. The ranges in the table are wide for that reason.

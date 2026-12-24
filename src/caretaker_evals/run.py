@@ -38,12 +38,15 @@ def main() -> None:
     p.add_argument("task", choices=list(cases.FILES))
     p.add_argument("--variants", default="agent,short-prompt")
     p.add_argument("--trials", type=int, default=3)
+    p.add_argument("--split", choices=["dev", "held_out"], help="only this half of the cases")
     p.add_argument("--limit", type=int, help="only the first N cases, for a smoke test")
     p.add_argument("--max-usd", type=float, help="stop starting calls after this much is spent")
     p.add_argument("--go", action="store_true", help="really run. Without it, only the estimate")
     args = p.parse_args()
 
     labelled = [c for c in cases.load(args.task) if c["expected"]]
+    if args.split:
+        labelled = [c for c in labelled if c["split"] == args.split]
     if not labelled:
         sys.exit("No labelled cases yet. For quiet events, run: python -m caretaker_evals.label")
     ready = {c["id"]: c for c in cases.with_text(labelled)[: args.limit]}
