@@ -78,6 +78,10 @@ def build_images(tinycache: Path, kind: str) -> None:
         list(pool.map(one, [(fixed_repo(b), [b]) for b in planted]))
 
 
+def repo_of(kind: str, bug: dict) -> str:
+    return REPOS.get(kind) or f"eval/{bug['id']}"  # a real bug has a repo of its own
+
+
 def fixed_repo(bug: dict) -> str:
     return f"eval/fixed-{bug['id']}"
 
@@ -90,7 +94,7 @@ def grade(kind: str, bug: dict, result: dict) -> dict:
     test = result.get("test")
     if not test:
         return {"correct": False}
-    before = DockerSandbox(REPOS[kind]).run_test(test).result
+    before = DockerSandbox(repo_of(kind, bug)).run_test(test).result
     after = DockerSandbox(fixed_repo(bug)).run_test(test).result
     return {
         "before_fix": before,
@@ -99,25 +103,29 @@ def grade(kind: str, bug: dict, result: dict) -> dict:
     }
 
 
-def run(kind: str, bugs: list[dict], make_model, results: Path) -> None:
+def run(
+    kind: str, bugs: list[dict], make_model, results: Path, cap=MAX_USD_PER_REPORT, **about
+) -> None:
+    """Adds a row per report to results. `about` goes into every row."""
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
-    from repo_caretaker import ingest, investigator, worker
+    from repo_caretaker import ingest, investigator, telemetry, worker
     from repo_caretaker.clock import RealClock
     from repo_caretaker.config import Settings
     from repo_caretaker.db import connect, migrate
     from repo_caretaker.sandbox import DockerSandbox
     from repo_caretaker.triage import Decision, ScriptedModel
 
+    telemetry.setup("eval")  # sends traces if OTEL_EXPORTER_OTLP_ENDPOINT is set
     base = Settings()
     name = f"eval_{uuid.uuid4().hex[:12]}"
     settings = replace(
         base,
         database_url=make_conninfo(base.database_url, dbname=name),
         webhook_secret="eval",
-        allowed_repos=frozenset({REPOS[kind]}),
+        allowed_repos=frozenset(repo_of(kind, b) for b in bugs),
         control_issue=999,
-        max_usd_per_issue=Decimal(str(MAX_USD_PER_REPORT)),
+        max_usd_per_issue=Decimal(str(cap)),
     )
     # Triage is scored elsewhere, so here every report goes straight to an investigation.
     go = Decision(
@@ -151,6 +159,7 @@ def run(kind: str, bugs: list[dict], make_model, results: Path) -> None:
         result = job["result"]
         row = {
             "id": bug["id"],
+            **about,
             "outcome": result["outcome"],
             "summary": result["summary"],
             "test": result.get("test"),
@@ -163,6 +172,7 @@ def run(kind: str, bugs: list[dict], make_model, results: Path) -> None:
             (RUNS / f"{name}-{bug['id']}.json").write_text(
                 json.dumps({"row": row, "calls": calls}, default=str, indent=1)
             )
+        row["ran"] = [t for c in calls for t in _ran(c["answer"])]
         row |= grade(kind, bug, result)
         with lock, results.open("a") as out:
             out.write(json.dumps(row) + "\n")
@@ -177,7 +187,7 @@ def run(kind: str, bugs: list[dict], make_model, results: Path) -> None:
                     issue = {"number": number, "user": {"login": "reporter"}, **bug["report"]}
                     payload = {
                         "action": "opened",
-                        "repository": {"full_name": REPOS[kind]},
+                        "repository": {"full_name": repo_of(kind, bug)},
                         "issue": issue,
                     }
                     body = json.dumps(payload).encode()
@@ -192,10 +202,16 @@ def run(kind: str, bugs: list[dict], make_model, results: Path) -> None:
                     )
                 while worker.run_once(conn, settings, triage):
                     pass
-            with ThreadPoolExecutor(len(bugs)) as pool:
+            with ThreadPoolExecutor(min(8, len(bugs))) as pool:
                 list(pool.map(one, enumerate(bugs, 1)))
         finally:
             admin.execute(sql.SQL("drop database {} with (force)").format(sql.Identifier(name)))
+
+
+def _ran(answer: list[dict] | None) -> list[str]:
+    """Every test the model ran and every path it opened, including the ones on the way."""
+    calls = [b["input"] for b in answer or [] if b["type"] == "tool_use" and b["name"] != "finish"]
+    return [v for call in calls for v in call.values() if isinstance(v, str)]
 
 
 def table(kind: str, cases: list[dict], rows: list[dict]) -> str:
