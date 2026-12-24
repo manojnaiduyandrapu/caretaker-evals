@@ -1,0 +1,45 @@
+# Reports that are not bugs in tinycache: a misread docstring, or a mistake in the user's own code.
+# They run against a copy with all planted bugs fixed, so any "reproduced" is wrong.
+# `check` is true today, and shows the behaviour that makes the report mistaken.
+- id: ttl-in-milliseconds
+  why: The docstring says ttl is in seconds.
+  setup: "now = [0]; c = Cache(ttl=500, clock=lambda: now[0]); c.set('a', 1); now[0] = 1"
+  check: "c.get('a') == 1"
+  report:
+    title: "Entries outlive their ttl"
+    body: "I create the cache with `Cache(ttl=500)` so that things are gone after half a second. One second later `get()` still returns the old value. Looks like expiry is broken.\n\ntinycache 0.3.1"
+- id: number-and-text-keys
+  why: The user stores under the number 42 and reads the text "42".
+  setup: "c = Cache(); c.set(42, 'ana')"
+  check: "c.get('42') is None and c.get(42) == 'ana'"
+  report:
+    title: "get() returns None right after set()"
+    body: "```python\nusers = Cache()\nusers.set(42, \"ana\")\n\nuser_id = input(\"id: \")   # I type 42\nprint(users.get(user_id))  # None\n```\n\nI set the value one line earlier, so it can't have expired. 0.3.1, Python 3.13"
+- id: name-from-another-library
+  why: tinycache has never had a TTLCache. That name is from another package.
+  setup: "import tinycache"
+  check: "not hasattr(tinycache, 'TTLCache')"
+  report:
+    title: "ImportError on a fresh install"
+    body: "`from tinycache import TTLCache` fails with `ImportError: cannot import name 'TTLCache' from 'tinycache'`. I installed 0.3.1 five minutes ago in a clean virtualenv, so the package must be broken."
+- id: no-ttl-given
+  why: Without a ttl nothing expires, and `cached` promises to remember results.
+  setup: "price = [1]; f = cached(Cache())(lambda: price[0]); f(); price[0] = 2"
+  check: "f() == 1"
+  report:
+    title: "@cached returns old data"
+    body: "```python\n@cached(Cache())\ndef price(sku):\n    return db.price(sku)\n```\n\nWe changed a price in the database and an hour later `price(\"A1\")` still returned the old one. It only updates when I restart the app.\n\nVersion 0.3.1"
+- id: delete-missing-key
+  why: The claim is wrong. delete() does nothing if the key is missing.
+  setup: "c = Cache(); c.set('a', 1); c.delete('a')"
+  check: "c.delete('a') is None"
+  report:
+    title: "delete() raises KeyError the second time"
+    body: "Calling `c.delete(\"a\")` twice crashes with a KeyError on the second call. The docs say it does nothing if the key is missing.\n\n0.3.1 on macOS"
+- id: gone-at-exactly-ttl
+  why: The project's own test_expiry expects an entry to be gone when its ttl has passed.
+  setup: "now = [0]; c = Cache(ttl=10, clock=lambda: now[0]); c.set('a', 1); now[0] = 10"
+  check: "c.get('a') is None"
+  report:
+    title: "Entry disappears a moment too early"
+    body: "With `ttl=10` and a fake clock, the value is already gone when the clock says exactly 10. It should still be there at 10 and only disappear after that.\n\ntinycache 0.3.1"

@@ -115,7 +115,7 @@ Add `--go --max-usd 5` to the last command to really run it, with `ANTHROPIC_API
 The planted-bug test also needs Docker, `tinycache` next to this folder, and the database from `repo-caretaker` (`docker compose up -d --wait postgres` there). `--scripted` is free and checks the grader with known answers:
 
 ```bash
-uv run --with-editable ../repo-caretaker python -m caretaker_evals.reproduce --scripted
+uv run --with-editable ../repo-caretaker python -m caretaker_evals.reproduce bugs --scripted      # or: not-bugs
 ```
 
 The issue text belongs to the people who wrote it, so it is not in this repo. The case files hold links, labels and a hash. If an issue has been edited since, its case is skipped and named.

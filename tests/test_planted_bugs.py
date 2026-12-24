@@ -2,12 +2,13 @@
 
 import importlib.util
 import os
+import types
 from pathlib import Path
 
 import pytest
 import yaml
 
-from caretaker_evals.reproduce import fixed_source
+from caretaker_evals.reproduce import fixed_source, load
 
 ROOT = Path(__file__).parent.parent
 SOURCE = Path(os.environ.get("TINYCACHE", ROOT.parent / "tinycache")) / "src/tinycache/__init__.py"
@@ -44,6 +45,17 @@ def test_each_fix_repairs_only_its_own_bug(bug):
         if ok:
             working.append(other["id"])
     assert working == [bug["id"]]
+
+
+@pytest.mark.skipif(not SOURCE.exists(), reason="tinycache is not checked out")
+@pytest.mark.parametrize("report", load("not-bugs"), ids=lambda r: r["id"])
+def test_mistaken_reports_really_are_mistaken(report):
+    # tinycache as a module, because one report is about importing from it
+    module = types.ModuleType("tinycache")
+    exec(fixed_source(SOURCE.read_text(), *BUGS), vars(module))
+    scope = {**vars(module), "tinycache": module}
+    exec(report["setup"].replace("import tinycache", "pass"), scope)
+    assert eval(report["check"], scope)
 
 
 def test_ids_are_unique():
