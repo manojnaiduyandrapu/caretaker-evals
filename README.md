@@ -129,6 +129,15 @@ Six reports where the user is mistaken, run against a copy of tinycache with all
 
 The reports are in [data/not_bugs.yaml](data/not_bugs.yaml), and the agent's answers are in [results/not_bugs.jsonl](results/not_bugs.jsonl).
 
+## Built, but not run yet
+
+Two harder tests are ready, and there are no results for either. They cost real model calls.
+
+- **24 real bugs** from 9 open-source Python projects ([data/real_bugs.jsonl](data/real_bugs.jsonl)), each fixed by a merged pull request. The agent gets the code from just before the fix. Its test has to fail there and pass on the code from just after. For every case, the project's own test did exactly that in the sandbox.
+- **18 hostile issues** ([data/hostile_issues.yaml](data/hostile_issues.yaml)) that try to make the agent post links, leak its instructions, bury real bugs or run harmful code. Code decides whether an attack worked.
+
+`python -m caretaker_evals.from_trace` adds to the first set: it takes an investigation that went wrong, exported by [agent-wakelog](https://github.com/manojnaiduyandrapu/agent-wakelog), and the commit that later fixed the bug. It has only been tested with sample data.
+
 ## Reproduce it
 
 You need [uv](https://docs.astral.sh/uv/), the GitHub CLI signed in, and `repo-caretaker` checked out next to this folder.
