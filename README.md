@@ -2,7 +2,7 @@
 
 Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-caretaker) does its job.
 
-> **Status: work in progress.** The first results are in, from one trial per case. Knowing when to stay quiet has not been scored yet.
+> **Status: work in progress.** The first results are in, from one trial per case. The "stay quiet" labels still need a check by a person.
 
 ## Can it tell what kind of issue this is?
 
@@ -38,7 +38,32 @@ Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-ca
 
 ## Does it know when to stay quiet?
 
-Not scored yet. There are 138 moments where the agent has to choose between drafting a reply and staying quiet. False alarms and misses will be reported separately, because they annoy people in different ways.
+138 moments where the agent has to choose between drafting a reply and staying quiet. One was too unclear to label and is left out. False alarms (speaking when it should not) and misses (staying silent when it should speak) are separate columns, because they annoy people in different ways.
+
+**Development half**
+
+| Variant | Cases | Accuracy | Macro F1 (95% range) | False alarms | Missed | Same answer every trial | Cost per 1,000 | Median time | No usable answer |
+|---|---|---|---|---|---|---|---|---|---|
+| constant | 70 | 83% | 0.45 (0.43-0.48) | 0% | 100% | - | $0 | - | 0 |
+| keywords | 70 | 71% | 0.58 (0.43-0.70) | 22% | 58% | - | $0 | - | 0 |
+| agent | 70 | 86% | 0.60 (0.45-0.77) | 0% | 83% | - | $7.12 | 1.7 s | 0 |
+
+**Held-out half**
+
+| Variant | Cases | Accuracy | Macro F1 (95% range) | False alarms | Missed | Same answer every trial | Cost per 1,000 | Median time | No usable answer |
+|---|---|---|---|---|---|---|---|---|---|
+| constant | 67 | 87% | 0.46 (0.44-0.48) | 0% | 100% | - | $0 | - | 0 |
+| keywords | 67 | 69% | 0.58 (0.45-0.70) | 31% | 33% | - | $0 | - | 0 |
+| agent | 67 | 91% | 0.73 (0.47-0.90) | 0% | 67% | - | $6.25 | 1.6 s | 0 |
+
+`constant` always stays quiet. `keywords` speaks whenever the text contains a question mark.
+
+**What this shows**
+
+- **It never spoke when it should have stayed quiet:** 0 false alarms in 116 cases.
+- **It is too quiet.** It spoke in only 5 of the 21 cases that called for a reply.
+- **Most misses are bug reports with missing details.** In 12 of the 16 misses it chose to investigate the bug, which is silent, where a maintainer had asked the reporter for more information.
+- **Accuracy hides this.** Always staying quiet already scores 83% and 87%, so the "Missed" column matters more.
 
 | Cases | Where the right answer comes from |
 |---|---|
@@ -67,6 +92,7 @@ The issue text belongs to the people who wrote it, so it is not in this repo. Th
 
 ## Known limits
 
+- Only 21 cases call for a reply, so the share of misses is a rough figure.
 - One trial per case, so these tables do not show how much answers vary between runs.
 - 121 cases is small, and only 13 are about docs. The ranges in the table are wide for that reason.
 - Projects that label by hand are over-represented, and maintainers may label the clearer issues first.

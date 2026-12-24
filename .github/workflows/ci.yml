@@ -24,3 +24,5 @@ jobs:
       # The published numbers must match the saved rows.
       - run: uv run python -m caretaker_evals.report types --check README.md
       - run: uv run python -m caretaker_evals.report types --split held_out --check README.md
+      - run: uv run python -m caretaker_evals.report quiet --check README.md
+      - run: uv run python -m caretaker_evals.report quiet --split held_out --check README.md
