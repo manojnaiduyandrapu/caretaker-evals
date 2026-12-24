@@ -21,3 +21,5 @@ jobs:
         env:
           GIT_TERMINAL_PROMPT: "0"
       - run: uv run pytest -rs
+      # The published numbers must match the saved rows.
+      - run: uv run python -m caretaker_evals.report types --check README.md

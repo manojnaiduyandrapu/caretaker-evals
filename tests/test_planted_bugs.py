@@ -19,7 +19,7 @@ def test_bug_is_present(bug):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     scope = vars(module).copy()
-    exec(bug["setup"], scope)  # noqa: S102 - our own data file
+    exec(bug["setup"], scope)  # our own data file
     try:
         fixed = eval(bug["check"], scope)
     except KeyError:
