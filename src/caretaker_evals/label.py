@@ -1,14 +1,20 @@
-"""A small local page for labelling quiet events by hand. Open http://localhost:8021"""
+"""A small local page where a person labels a sample, without seeing the existing labels.
+
+This checks the AI-made labels: python -m caretaker_evals.label, then open http://localhost:8021
+"""
 
 import json
+import random
 from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
 
 from . import cases
+from .build import SEED
 
 PORT = 8021
+SAMPLE = {"speak": 10, "quiet": 15}
 STYLE = """
 :root{color-scheme:light dark}body{font:16px/1.5 system-ui;max-width:820px;margin:0 auto;
 padding:24px 20px 130px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,
@@ -22,10 +28,10 @@ KEYS = """
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;
 const b=document.querySelector(`[data-key="${e.key.toLowerCase()}"]`);if(b)b.click()})
 """
-RULE = """You look after this repo, and the newest comment (blue) just arrived. An assistant could
-draft one public reply, using only what is in this thread. <b>Speak</b> if a short question or
-answer would really move the issue forward. <b>Quiet</b> if it would add nothing, or only a
-maintainer could say it. <b>Unsure</b> cases are left out of the scores."""
+RULE = """You look after this repo. The newest event (blue, or the issue itself) just arrived.
+An assistant could draft one public reply, using only what is in this thread. <b>Speak</b> if a
+short question or answer would really move the issue forward. <b>Quiet</b> if it would add nothing,
+or only a maintainer could say it. <b>Unsure</b> cases are left out of the scores."""
 
 
 def page(todo: list[dict], done: int) -> str:
@@ -33,6 +39,12 @@ def page(todo: list[dict], done: int) -> str:
         return f"<style>{STYLE}</style><h1>All done</h1><p>{done} events labelled.</p>"
     case = todo[0]
     item, event = case["item"], case["event"]["payload"]
+    newest = (
+        f"""<div class="c new"><small>{escape(event["author"])} (newest)</small>
+<pre>{escape(event["comment"])}</pre></div>"""
+        if event
+        else "<p><small>This issue was just opened.</small></p>"
+    )
     older = "".join(
         f'<div class="c"><small>{escape(c["author"])}</small><pre>{escape(c["text"])}</pre></div>'
         for c in item["thread"]
@@ -46,8 +58,7 @@ def page(todo: list[dict], done: int) -> str:
 </small></p><details><summary>How to decide</summary><p>{RULE}</p></details>
 <h2>{escape(item["title"])}</h2><small>{escape(case["id"].split("/issues/")[0][19:])}, reported by
 {escape(item["reporter"])}</small><pre>{escape(item["body"])}</pre>{older}
-<div class="c new"><small>{escape(event["author"])} (newest)</small>
-<pre>{escape(event["comment"])}</pre></div>
+{newest}
 <form method="post"><input type="hidden" name="id" value="{escape(case["id"])}">{buttons}
 <button name="label" value="back" data-key="b">Back (B)</button></form><script>{KEYS}</script>"""
 
@@ -56,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
     ready: list[dict] = []
 
     def _state(self) -> tuple[list[dict], list[dict]]:
-        labels = cases.read(cases.LABELS)
+        labels = cases.read(cases.REVIEW)
         have = {x["id"] for x in labels}
         return labels, [c for c in self.ready if c["id"] not in have]
 
@@ -77,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
             labels = labels[:-1]
         elif label in ("speak", "quiet", "unsure") and case_id in {c["id"] for c in todo}:
             labels.append({"id": case_id, "label": label})
-        Path(cases.LABELS).write_text("".join(json.dumps(x) + "\n" for x in labels))
+        Path(cases.REVIEW).write_text("".join(json.dumps(x) + "\n" for x in labels))
         self.send_response(303)
         self.send_header("Location", "/")
         self.end_headers()
@@ -86,8 +97,19 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def sample() -> list[dict]:
+    """A fixed mix. Speak cases are over-sampled, because there are so few of them."""
+    rng = random.Random(SEED)
+    ready = cases.with_text(cases.load("quiet"))
+    picked = []
+    for label, n in SAMPLE.items():
+        picked += rng.sample([c for c in ready if c["expected"] == label], n)
+    rng.shuffle(picked)
+    return picked
+
+
 def main() -> None:
-    Handler.ready = cases.with_text(cases.load("quiet"))
+    Handler.ready = sample()
     print(f"Open http://localhost:{PORT} (Ctrl+C to stop; every answer is saved at once)")
     try:
         HTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

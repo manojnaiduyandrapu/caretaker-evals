@@ -38,7 +38,17 @@ Measures how well [repo-caretaker](https://github.com/manojnaiduyandrapu/repo-ca
 
 ## Does it know when to stay quiet?
 
-100 real comments, each a moment where the agent has to choose between drafting a reply and staying quiet. They are being labelled by hand. False alarms and misses are reported separately, because they annoy people in different ways.
+Not scored yet. There are 138 moments where the agent has to choose between drafting a reply and staying quiet. False alarms and misses will be reported separately, because they annoy people in different ways.
+
+| Cases | Where the right answer comes from |
+|---|---|
+| 100 comments | Labelled by an AI (Claude Opus 5.6) from the thread text, before the agent had answered any of them |
+| 19 new issues where the agent should speak | A maintainer or contributor really did reply by asking the reporter for details |
+| 19 new issues where it should stay quiet | A bug that was fixed without any maintainer asking for anything |
+
+The AI labels come from the same model family as the agent, which could flatter it. A person still has to label a 25-case sample without seeing the existing labels. The agreement will be shown here once that is done.
+
+Only 2 of the 100 comments called for a reply. In busy projects most comments are thanks, offers to help, or questions only a maintainer can answer, so an agent that speaks often will mostly be noise.
 
 ## Reproduce it
 

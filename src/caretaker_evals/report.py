@@ -118,6 +118,20 @@ def save_rule_rows(task: str) -> None:
     path.write_text("".join(json.dumps(r) + "\n" for r in new + kept))
 
 
+def agreement() -> str:
+    """How often a person, labelling blind, agreed with the labels used for scoring."""
+    ours = {x["id"]: x["label"] for x in cases.read(cases.LABELS)}
+    theirs = {x["id"]: x["label"] for x in cases.read(cases.REVIEW)}
+    both = [(ours[i], label) for i, label in theirs.items() if i in ours and label != "unsure"]
+    if not both:
+        return "No labels have been checked by a person yet."
+    parts = [f"{sum(a == b for a, b in both)} of {len(both)} agree"]
+    for kind in CLASSES["quiet"]:
+        group = [a == b for a, b in both if a == kind]
+        parts.append(f"{kind}: {sum(group)} of {len(group)}")
+    return ", ".join(parts)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("task", choices=list(cases.FILES))
@@ -129,6 +143,8 @@ def main() -> None:
         save_rule_rows(args.task)
     result = table(args.task, args.split)
     print(result)
+    if args.task == "quiet":
+        print(f"\nLabel check: {agreement()}")
     if args.check and result not in args.check.read_text():
         sys.exit(f"{args.check} does not contain this table")
 

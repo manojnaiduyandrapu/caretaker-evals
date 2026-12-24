@@ -3,14 +3,18 @@
 import hashlib
 import json
 import random
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from .fetch import CACHE, TYPE_LABELS
 
 SEED = 20261224
+ASKED = "data/asked_for_details.txt"
+LABELS = "data/quiet_labels.jsonl"
 MAX_PER_TYPE = 40
 MAX_PER_TYPE_AND_REPO = 12
+ASKING = re.compile(r"\?|please|without any|unable to|n.t reproduce|cannot reproduce", re.I)
 QUIET_EVENTS = 100
 MAX_QUIET_PER_REPO = 12
 MAINTAINERS = ("OWNER", "MEMBER", "COLLABORATOR")
@@ -116,6 +120,45 @@ def quiet_events(issues: dict[str, dict]) -> list[dict]:
     return cases
 
 
+def new_issue_events(issues: dict[str, dict]) -> tuple[list[dict], list[dict]]:
+    """New issues where people's own reaction shows whether a question was needed.
+
+    speak: the first reply asked the reporter for details (picked by hand from the replies).
+    quiet: a bug that was fixed without any maintainer asking anything.
+    """
+    lines = Path(ASKED).read_text().splitlines()
+    asked = [x for x in lines if x.startswith("https://") and x in issues]
+    fixed = []
+    for url, issue in sorted(issues.items()):
+        replies = [c for c in issue["comments"]["nodes"] if c["authorAssociation"] in MAINTAINERS]
+        kinds = {TYPE_LABELS[issue["repo"]].get(x["name"]) for x in issue["labels"]["nodes"]}
+        if (
+            issue["author"]
+            and issue["authorAssociation"] not in MAINTAINERS
+            and issue["stateReason"] == "COMPLETED"
+            and "bug" in kinds
+            and replies
+            and not any(ASKING.search(c["body"]) for c in replies)
+            and url not in asked
+        ):
+            fixed.append(url)
+    fixed = random.Random(SEED).sample(fixed, len(asked))
+    cases, labels = [], []
+    for label, urls in (("speak", asked), ("quiet", fixed)):
+        for n, url in enumerate(urls):
+            issue = issues[url]
+            cases.append(
+                {
+                    "id": url,
+                    "split": "dev" if n % 2 == 0 else "held_out",
+                    "created": issue["createdAt"][:10],
+                    "sha": digest(issue["title"], issue["body"]),
+                }
+            )
+            labels.append({"id": url, "label": label, "by": "maintainers"})
+    return cases, labels
+
+
 def write(path: str, cases: list[dict]) -> None:
     Path(path).write_text("".join(json.dumps(c) + "\n" for c in cases))
 
@@ -124,7 +167,15 @@ def main() -> None:
     issues = load_issues()
     types, events = type_cases(issues), quiet_events(issues)
     write("data/issue_types.jsonl", types)
-    write("data/quiet_events.jsonl", events)
+    opened, opened_labels = new_issue_events(issues)
+    write("data/quiet_events.jsonl", events + opened)
+    # Labels for comments were made separately and are kept as they are.
+    old = (
+        [json.loads(x) for x in Path(LABELS).read_text().splitlines()]
+        if Path(LABELS).exists()
+        else []
+    )
+    write(LABELS, [x for x in old if x["by"] != "maintainers"] + opened_labels)
     print(len(types), "issue types:", dict(Counter((c["expected"], c["split"]) for c in types)))
     print("  by repo:", dict(Counter(issues[c["id"]]["repo"] for c in types)))
     print(

@@ -31,7 +31,8 @@ def constant(task: str, case: dict) -> str:
 
 def keywords(task: str, case: dict) -> str:
     if task == "quiet":
-        return "speak" if "?" in case["event"]["payload"]["comment"] else "quiet"
+        text = case["event"]["payload"].get("comment", case["item"]["body"])
+        return "speak" if "?" in text else "quiet"
     title = case["item"]["title"].lower()
     if re.search(r"\bdocs?\b|documentation|typo|readme", title):
         return "docs"

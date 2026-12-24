@@ -7,6 +7,7 @@ from .build import digest, load_issues
 
 FILES = {"types": "data/issue_types.jsonl", "quiet": "data/quiet_events.jsonl"}
 LABELS = "data/quiet_labels.jsonl"
+REVIEW = "data/quiet_review.jsonl"
 
 
 def read(path: str) -> list[dict]:
