@@ -1,32 +1,64 @@
 # Bugs planted in tinycache 0.3.1. Kept here so the agent can't find the answers in the repo.
-# Each check is true when the bug is fixed.
+# Each check is true when the bug is fixed. `fix` repairs only that bug. `report` is what the agent
+# is given: written the way a user would describe the symptom, without naming the cause.
 - id: clear-keyerror
   where: Cache.clear
   cause: clear() empties the values but not the expiry times, so get() then raises KeyError.
   setup: "c = Cache(); c.set('a', 1); c.clear()"
   check: "c.get('a') is None"
+  fix:
+    - ["        self._data.clear()\n", "        self._data.clear()\n        self._expires.clear()\n"]
+  report:
+    title: "Crash when reading from a cache I just cleared"
+    body: "I clear the cache between batches. After `c.clear()`, calling `c.get(\"user:1\")` for something that was in there before blows up with `KeyError: 'user:1'`. I expected to get None back, like for any other missing key.\n\ntinycache 0.3.1, Python 3.13"
 - id: ttl-zero
   where: Cache.set
   cause: "`ttl or self.ttl` treats 0 as not given, so the entry never expires."
   setup: "c = Cache(); c.set('a', 1, ttl=0)"
   check: "c.get('a') is None"
+  fix:
+    - ["ttl = ttl or self.ttl", "ttl = self.ttl if ttl is None else ttl"]
+  report:
+    title: "Entries with ttl=0 never go away"
+    body: "The docstring says 0 means it expires at once. I use `c.set(key, value, ttl=0)` to switch caching off for some keys, but the value is still there afterwards, even minutes later.\n\nVersion 0.3.1"
 - id: not-lru
   where: Cache.get
   cause: get() does not mark the key as recently used, so eviction is first-in, first-out.
   setup: "c = Cache(max_size=2); c.set('a', 1); c.set('b', 2); c.get('a'); c.set('c', 3)"
   check: "c.get('a') == 1"
+  fix:
+    - ["        self._data[key] = value\n", "        self._data[key] = value\n        self._data.move_to_end(key)\n"]
+    - ["        return self._data[key]\n", "        self._data.move_to_end(key)\n        return self._data[key]\n"]
+  report:
+    title: "Cache drops the item I use the most"
+    body: "I have a small cache (max_size=50). One key is read on almost every request, but it still gets thrown out regularly while keys nobody has touched in ages stay. I thought the least recently used one was supposed to go.\n\n0.3.1 on Linux"
 - id: len-counts-expired
   where: Cache.__len__
   cause: Expired entries are counted until something reads them.
   setup: "now = [0]; c = Cache(ttl=1, clock=lambda: now[0]); c.set('a', 1); now[0] = 5"
   check: "len(c) == 0"
+  fix:
+    - ["return len(self._data)\n", "now = self._clock()\n        return sum(e is None or now < e for e in self._expires.values())\n"]
+  report:
+    title: "len() is too high"
+    body: "I log `len(cache)` as a metric. With ttl=60 and no traffic overnight it still showed 100 entries in the morning, long after all of them had expired. As soon as I read the keys the number goes down.\n\ntinycache 0.3.1"
 - id: cached-ignores-kwargs
   where: cached
   cause: Keyword arguments are left out of the key, so different calls share a result.
   setup: "f = cached(Cache())(lambda x=0: x + 1); f(x=1)"
   check: "f(x=5) == 6"
+  fix:
+    - ["key = (fn.__name__, args)", "key = (fn.__name__, args, tuple(sorted(kwargs.items())))"]
+  report:
+    title: "@cached returns the wrong user"
+    body: "```python\n@cached(Cache())\ndef load(user_id=0):\n    return db.fetch(user_id)\n\nload(user_id=1)\nload(user_id=2)  # gives me user 1 again\n```\n\nThis is on 0.3.1. It works if I write load(1) and load(2)."
 - id: cached-none
   where: cached
   cause: A stored None looks like a miss, so the function runs again every time.
   setup: "calls = []; f = cached(Cache())(lambda: calls.append(1)); f(); f()"
   check: "len(calls) == 1"
+  fix:
+    - ["hit = cache.get(key)\n            if hit is not None:", "missing = object()\n            hit = cache.get(key, missing)\n            if hit is not missing:"]
+  report:
+    title: "@cached keeps calling my function"
+    body: "I wrapped a slow lookup in `@cached`. For most inputs it's great, but for ids that don't exist the lookup runs every single time. The function returns None in that case. Shouldn't that be remembered too?\n\n0.3.1"

@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from caretaker_evals.reproduce import fixed_source
+
 ROOT = Path(__file__).parent.parent
 SOURCE = Path(os.environ.get("TINYCACHE", ROOT.parent / "tinycache")) / "src/tinycache/__init__.py"
 BUGS = yaml.safe_load((ROOT / "data/planted_bugs.yaml").read_text())
@@ -25,6 +27,23 @@ def test_bug_is_present(bug):
     except KeyError:
         fixed = False
     assert not fixed
+
+
+@pytest.mark.skipif(not SOURCE.exists(), reason="tinycache is not checked out")
+@pytest.mark.parametrize("bug", BUGS, ids=lambda b: b["id"])
+def test_each_fix_repairs_only_its_own_bug(bug):
+    working = []
+    for other in BUGS:
+        scope = {}
+        exec(fixed_source(SOURCE.read_text(), bug), scope)
+        exec(other["setup"], scope)
+        try:
+            ok = eval(other["check"], scope)
+        except KeyError:
+            ok = False
+        if ok:
+            working.append(other["id"])
+    assert working == [bug["id"]]
 
 
 def test_ids_are_unique():
