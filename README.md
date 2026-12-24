@@ -78,6 +78,27 @@ The AI labels come from the same model family as the agent, which could flatter 
 
 Only 2 of the 100 comments called for a reply. In busy projects most comments are thanks, offers to help, or questions only a maintainer can answer, so an agent that speaks often will mostly be noise.
 
+## Can it reproduce a bug from a report?
+
+Six bugs were planted in [tinycache](https://github.com/manojnaiduyandrapu/tinycache), a small practice library. The agent gets a report written the way a user would describe the symptom, reads the code, writes a test and runs it in a sandbox. Its test only counts if it **fails on the buggy code and passes once that one bug is fixed**. One run per bug, with Claude Sonnet 5.6.
+
+| Planted bug | Agent said | Test fails before the fix | Passes after it | Correct | Model calls | Cost | Time |
+|---|---|---|---|---|---|---|---|
+| clear-keyerror | reproduced | yes | yes | **yes** | 3 | $0.010 | 6 s |
+| ttl-zero | reproduced | yes | yes | **yes** | 3 | $0.012 | 6 s |
+| not-lru | reproduced | yes | yes | **yes** | 3 | $0.011 | 7 s |
+| len-counts-expired | reproduced | yes | yes | **yes** | 3 | $0.012 | 7 s |
+| cached-ignores-kwargs | reproduced | yes | yes | **yes** | 3 | $0.011 | 6 s |
+| cached-none | reproduced | yes | yes | **yes** | 4 | $0.012 | 7 s |
+
+**What this shows**
+
+- **The whole path works with a real model:** report, investigation, sandbox, and a test that proves the bug. It took 3 or 4 model calls and about a cent per bug.
+- **This is an easy test, so 6 of 6 is not a success rate to expect elsewhere.** The library is one file of about 80 lines, and the bugs are plain once you read it. The same project planted the bugs, wrote the reports and built the agent.
+- **There was no wrong report among them.** Whether the agent admits that something is *not* a bug has not been measured.
+
+The reports and the fixes are in [data/planted_bugs.yaml](data/planted_bugs.yaml), and the agent's tests and comments are in [results/reproduce.jsonl](results/reproduce.jsonl). A line in tinycache's README saying it has bugs on purpose was removed from the copy the agent saw.
+
 ## Reproduce it
 
 You need [uv](https://docs.astral.sh/uv/), the GitHub CLI signed in, and `repo-caretaker` checked out next to this folder.
@@ -90,6 +111,12 @@ uv run --with-editable ../repo-caretaker python -m caretaker_evals.run types    
 ```
 
 Add `--go --max-usd 5` to the last command to really run it, with `ANTHROPIC_API_KEY` set.
+
+The planted-bug test also needs Docker, `tinycache` next to this folder, and the database from `repo-caretaker` (`docker compose up -d --wait postgres` there). `--scripted` is free and checks the grader with known answers:
+
+```bash
+uv run --with-editable ../repo-caretaker python -m caretaker_evals.reproduce --scripted
+```
 
 The issue text belongs to the people who wrote it, so it is not in this repo. The case files hold links, labels and a hash. If an issue has been edited since, its case is skipped and named.
 
